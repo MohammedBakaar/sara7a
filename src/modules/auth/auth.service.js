@@ -7,55 +7,75 @@ import { JWT } from "../../config/config.service.js";
 import {
   createTokens,
   decryption,
+  del,
+  delByPrefix,
   encryption,
+  get,
   myCompare,
   myHash,
   providerEnum,
   roleEnum,
+  set,
 } from "./../../common/index.js";
 import { userRepo } from "../../database/repo/user.repo.js";
 import { OAuth2Client } from "google-auth-library";
+import {
+  userOTPKey,
+  userRevokeBase,
+  userRevokeKey,
+} from "../../common/service/keys.js";
+import { logoutEnum } from "../../common/enums/logout.enum.js";
+import { emailEvent } from "../../common/events/email.event.js";
+import { emailEnum } from "../../common/enums/email.enum.js";
 
 const Client = new OAuth2Client();
 
 export const signUp = async (body) => {
-  body.provider=providerEnum.system
-  console.log(body);
+  body.provider = providerEnum.system;
   let { firstName, lastName, email, password, phone } = body;
   if (!firstName || !lastName || !email || !password || !phone) {
-    throw BadRequestError("All fields are required" );
+    throw BadRequestError("All fields are required");
   }
-  let user = await userRepo.findOne({
+  let found = await userRepo.findOne({
     filter: { email },
     projection: { email: 1, password: 1 },
   });
-  if (user) {
-    throw NotFoundException( "Invalid email or password" );
+  if (found) {
+    throw NotFoundException("Invalid email or password");
   }
   body.password = await myHash({ plainText: password });
   body.phone = encryption(body.phone);
-  
- 
-  
-  return await userRepo.create({ data: body });
+  let user = await userRepo.create({ data: body });
+  let otp = Math.ceil(Math.random() * 1000000)
+    .toString()
+    .padStart(6, "3");
+  await set({
+    key: userOTPKey({ id: user._id }),
+    value: otp,
+    ttl: 600,
+  });
+  emailEvent.emit(emailEnum.signup, {
+    otp,
+    reivers: email,
+  });
+  return;
 };
 
-export const login = async (body ) => {
-  
+export const login = async (body) => {
   let { email, password } = body;
   if (!email || !password) {
-    throw BadRequestError("All fields are required" );
+    throw BadRequestError("All fields are required");
   }
   const user = await userRepo.findOne({ filter: { email } });
   if (!user) {
-    throw NotFoundException("Invalid email or password" );
+    throw NotFoundException("Invalid email or password");
   }
   let matchPassword = await myCompare({
     plainText: password,
     hash: user.password,
   });
   if (!matchPassword) {
-    throw NotFoundException( "Invalid email or password" );
+    throw NotFoundException("Invalid email or password");
   }
   user.phone = decryption(user.phone);
   let tokens = createTokens({
@@ -63,15 +83,18 @@ export const login = async (body ) => {
     options: { audience: [user.role] },
     role: user.role,
   });
+
   return tokens;
 };
-export const rotateToken = (user, payload) => {
+export const rotateToken = async (user, payload) => {
   let accessIAT = payload.iat * 1000;
   let accessEXPIN = JWT.access_expTime * 1000;
   let accessEXPAT = accessIAT + accessEXPIN;
   let now = Date.now();
-  if (now < accessEXPAT) BadRequestError("token is still active" );
+  if (now < accessEXPAT) BadRequestError("token is still active");
   let { accessToken } = createTokens({ payload: { sub: user.id } });
+  let { jti, sub, exp } = payload;
+  await RevokeTokens({ jti, sub, exp });
   return accessToken;
 };
 export const loginWithGmail = async (data) => {
@@ -82,9 +105,9 @@ export const loginWithGmail = async (data) => {
     token.getPayload();
   const userId = sub;
   if (!email_verified) {
-    UnauthorizedException( "Email is not verified" );
+    UnauthorizedException("Email is not verified");
   }
-  let user =await  userRepo.findOne({ filter: email });
+  let user = await userRepo.findOne({ filter: { email } });
   let status = 200;
   if (!user) {
     user = await userRepo.create({
@@ -106,4 +129,38 @@ export const loginWithGmail = async (data) => {
     }),
     status,
   };
+};
+export const logout = async (
+  { jti, sub, exp },
+  { action = logoutEnum.device },
+) => {
+  switch (action) {
+    case logoutEnum.device:
+      await RevokeTokens({ jti, sub, exp });
+      return { message: "user logged out" };
+      break;
+    default:
+      await delByPrefix({ prefix: userRevokeBase({ sub, jti }) });
+      await userRepo.updateOne({
+        filter: { _id: sub },
+        update: { changeCredentialsAt: Math.ceil(Date.now() / 1000) },
+      });
+      return;
+      break;
+  }
+};
+const RevokeTokens = async ({ jti, sub, exp }) => {
+  let ttl = exp - Math.ceil(Date.now() / 1000);
+  await set({ key: userRevokeKey({ sub, jti }), value: 1, ttl });
+};
+export const confirmEmail = async ({ email, otp }) => {
+  if (!email || !otp) BadRequestError("all fields are required");
+  let user = await userRepo.findOne({ filter: { email } });
+  if (!user) NotFoundException("user not found");
+  let stored = await get({ key: userOTPKey({ id: user._id }) });
+  if (stored != otp) BadRequestError("invalid otp");
+  await del({keys:userOTPKey({id:user._id})})
+  user.emailConfirmed = true;
+  await user.save();
+  return;
 };

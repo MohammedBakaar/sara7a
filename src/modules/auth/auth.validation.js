@@ -1,4 +1,4 @@
-import z from "zod";
+import z, { email } from "zod";
 import { generalFields } from "../../common/index.js";
 
 

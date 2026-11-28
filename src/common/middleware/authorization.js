@@ -7,7 +7,8 @@ export const auth = ({tokenType = tokenTypeEnum.access}) => {
     return async (req, res, next) => {
       let token = req.headers.authorization;
       if (!token) BadRequestError("token is not provided");
-      let payload = verifyToken({ token, tokenType });
+      token = token.split(" ")[1]
+      let payload = await verifyToken({ token, tokenType });
       req.user = await userRepo.findById({ id :payload.sub });
       req.payload = payload
       next();

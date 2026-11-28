@@ -15,3 +15,12 @@ export {
   providerEnum,
 } from "./enums/index.js";
 export { generalFields} from "./utils/index.js"
+export {
+  get,
+  set,
+  ttl,
+  expire,
+  exists,
+  delByPrefix,
+  del,
+} from "./service/index.js";

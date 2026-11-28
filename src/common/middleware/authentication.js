@@ -5,7 +5,7 @@ export const authentication = (authorizationLevel = roleEnum.user) => {
     return (req,res,next) => {
         let role = req.user.role || 0
         if (role < authorizationLevel) {
-            UnauthorizedException({})
+            UnauthorizedException()
         }
         next()
     }

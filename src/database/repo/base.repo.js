@@ -6,7 +6,7 @@ export const baseRepo = (model) => {
       populate,
     ) => {
       page = Number(page) || 1;
-      limit = NUmmber(limit) || 10;
+      limit = Number(limit) || 10;
       let skip = (page - 1) * limit;
       return await model
         .find(filter, options)

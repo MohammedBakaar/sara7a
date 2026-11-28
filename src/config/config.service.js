@@ -21,3 +21,7 @@ export const JWT = {
   access_expTime: Number(process.env.JWT_ACCESS_EXPTIME),
   refresh_expTime: process.env.JWT_REFRESH_EXPTIME,
 };
+export const gmail = {
+  email_address: process.env.EMAIL_ADDRESS,
+  email_password:process.env.EMAIL_PASSWORD
+};

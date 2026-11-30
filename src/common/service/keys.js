@@ -8,3 +8,6 @@ export const userOTPKey = ({ id }) => {
     id = id.toString()
   return `user::${id}::otp`;
 };
+export const userSubjectedOTPKey = ({ id , subject}) => {
+  return `${userOTPKey(id)}::${subject}`;
+};

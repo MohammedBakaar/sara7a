@@ -16,6 +16,8 @@ import {
   providerEnum,
   roleEnum,
   set,
+  ttl
+
 } from "./../../common/index.js";
 import { userRepo } from "../../database/repo/user.repo.js";
 import { OAuth2Client } from "google-auth-library";
@@ -23,10 +25,12 @@ import {
   userOTPKey,
   userRevokeBase,
   userRevokeKey,
+  userSubjectedOTPKey,
 } from "../../common/service/keys.js";
 import { logoutEnum } from "../../common/enums/logout.enum.js";
 import { emailEvent } from "../../common/events/email.event.js";
 import { emailEnum } from "../../common/enums/email.enum.js";
+import { object } from "zod";
 
 const Client = new OAuth2Client();
 
@@ -46,21 +50,25 @@ export const signUp = async (body) => {
   body.password = await myHash({ plainText: password });
   body.phone = encryption(body.phone);
   let user = await userRepo.create({ data: body });
+  console.log(user);
+  
+  await createAndSendOtp({ user, subject: emailEnum.signup });
+  return;
+};
+const createAndSendOtp = async ({ user, ttl = 600, subject }) => {
   let otp = Math.ceil(Math.random() * 1000000)
     .toString()
     .padStart(6, "3");
   await set({
-    key: userOTPKey({ id: user._id }),
+    key: userSubjectedOTPKey({ id: user._id, subject }),
     value: otp,
-    ttl: 600,
+    ttl,
   });
-  emailEvent.emit(emailEnum.signup, {
+  emailEvent.emit(subject, {
     otp,
-    reivers: email,
+    receivers:  user.email ,
   });
-  return;
 };
-
 export const login = async (body) => {
   let { email, password } = body;
   if (!email || !password) {
@@ -157,10 +165,28 @@ export const confirmEmail = async ({ email, otp }) => {
   if (!email || !otp) BadRequestError("all fields are required");
   let user = await userRepo.findOne({ filter: { email } });
   if (!user) NotFoundException("user not found");
-  let stored = await get({ key: userOTPKey({ id: user._id }) });
+  let stored = await get({ key: userSubjectedOTPKey({ id: user._id , subject:emailEnum.signup }) });
   if (stored != otp) BadRequestError("invalid otp");
-  await del({keys:userOTPKey({id:user._id})})
-  user.emailConfirmed = true;
+ await del({
+   keys: userSubjectedOTPKey({ id: user._id, subject: emailEnum.signup }),
+ });
+   user.emailConfirmed = true;
   await user.save();
   return;
 };
+export const resendOtp = async ({ email, subject }) => {
+  if (!Object.values(emailEnum).includes(subject)) {
+    BadRequestError("unknown subject")
+  }
+  let user = await userRepo.findOne({
+    filter: {
+      $and: [{ email }, { emailConfirmed: false }]
+    }
+  })
+  if (!user || user.emailConfirmed ) NotFoundException("Email not found or already confirmed")
+  let otp = await ttl({ key: userSubjectedOTPKey({ id: user._id, subject }) })
+  if (otp > 0) BadRequestError("otp still valid")
+  
+  await createAndSendOtp({ user, subject })
+  return
+}

@@ -34,9 +34,8 @@ let userSchema = new mongoose.Schema(
       },
     },
     changeCredentialsAt: {
-      type : Number
-    }
-    ,
+      type: Number,
+    },
     gender: {
       type: Number,
       enum: Object.values(genderEnum),
@@ -60,8 +59,8 @@ let userSchema = new mongoose.Schema(
     },
     emailConfirmed: {
       type: Boolean,
-      default:false
-    }
+      default: false,
+    },
   },
   {
     timestamps: true,

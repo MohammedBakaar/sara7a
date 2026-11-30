@@ -8,9 +8,13 @@ import { otpTemplate } from "../Templates/otp.template.js";
 export const emailEvent = new EventEmitter();
 
 
-emailEvent.on(emailEnum.signup, async({reivers , otp}) => {
+emailEvent.on(emailEnum.signup, async({receivers , otp}) => {
     try {
-        await sendMail({ to: reivers, subject : "confirm email", html: otpTemplate({code:otp}) });
+        await sendMail({
+          to: receivers,
+          subject: "confirm email",
+          html: otpTemplate({ code: otp }),
+        });
     } catch (e) {
         console.error(e)
     }

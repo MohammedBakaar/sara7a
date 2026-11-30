@@ -4,6 +4,11 @@ import { connectDB } from "./database/index.js";
 import { globalErrorHandler } from "./common/index.js";
 import { authController, userController } from "./modules/index.js";
 import cors from "cors";
+
+if (process.env.NODE_ENV == "production") {
+  console.log = () => {};
+  console.error = () => {};
+}
 // import {
 //   get,
 //   set,
@@ -30,8 +35,6 @@ await connectDB();
 // console.log(await expire({ key: "info" , ttl : 200 }));
 // console.log(await ttl({ key: "info" }));
 // console.log(await delByPrefix({ prefix: "name*" }));
-
-
 
 const app = express();
 

@@ -8,14 +8,14 @@ export const connectDB= async()=>{
     try {
         await mongoose.connect(mongo_uri);
         await mongoose.syncIndexes()
-        console.log(`DB connected`);
+        console.info(`DB connected`);
         await Client.connect()
-        console.log("redis connected");
+        console.info("redis connected");
         await transporter.verify()
-        console.log("Gmail service is working");
+        console.info("Gmail service is working");
         
     } catch (error) {
-        console.log(error);
+        console.info(error);
         process.exit(1)
     }
 }

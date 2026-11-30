@@ -3,7 +3,6 @@ import {
   auth,
   response,
   tokenTypeEnum,
-  authentication,
   validation,
 } from "../../common/index.js";
 import * as authservice from "./auth.service.js";
@@ -34,6 +33,13 @@ authController.post("/confirm-email", async (req, res) => {
   response({
     res,
     message:"email confirmed"
+  })
+})
+authController.post("/resend-otp", async (req, res) => {
+  await authservice.resendOtp(req.body)
+  response({
+    res,
+    message:`New OTP send to${req.email ?? `your email`}`  
   })
 })
 authController.post("/loginWithGmail", async (req, res) => {

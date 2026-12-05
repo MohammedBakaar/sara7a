@@ -36,3 +36,6 @@ export const delByPrefix = async ({ prefix }) => {
   let array = await keys({ prefix })
     return await del({keys:array}); 
 }
+export const incrBy=async({ key, incr = 1 })=>{
+ return await Client.incrBy(key,incr) 
+}

@@ -1,4 +1,3 @@
-import generalFields from "./utils/generalFields.js";
 
 export {
   globalErrorHandler,
@@ -11,6 +10,7 @@ export { createTokens, verifyToken , encryption , decryption , myCompare , myHas
 export {
   genderEnum,
   tokenTypeEnum,
+  filterTypeEnum,
   roleEnum,
   providerEnum,
 } from "./enums/index.js";
@@ -23,4 +23,5 @@ export {
   exists,
   delByPrefix,
   del,
+  incrBy
 } from "./service/index.js";

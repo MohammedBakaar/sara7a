@@ -1,5 +1,5 @@
 import multer from "multer";
-import {fileTypeFromBuffer , fileTypeFromFile} from "file-type"
+import { fileTypeFromBuffer, fileTypeFromFile } from "file-type";
 import fs from "fs";
 import { BadRequestError } from "../exceptions/exceptions.js";
 
@@ -26,9 +26,8 @@ export const multerMiddleware = ({
   });
   let fileFilter = function (req, file, cb) {
     if (!types.includes(file.mimetype)) {
-      cb(new Error("invalid file type"));
+      return cb(new Error("invalid file type"));
     }
-
     cb(null, true);
   };
   return multer({
@@ -37,32 +36,44 @@ export const multerMiddleware = ({
   });
 };
 
- const checkFile = async ({ req,types = fileTypes.image, storageFile = "general" }) => {
-    let result;
-    if (req.file.buffer) {
-      result = await fileTypeFromBuffer(req.file.buffer);
-    } else result = await fileTypeFromFile(req.file.path);
-    if (!types.includes(result.mime) || req.file.mimetype != result.mime) {
-      req.file.path && fs.unlinkSync(req.file.path);
-      BadRequestError("invalid file typ from processFile");
-    }
-   return req.file
-  };
+const checkFile = async ({ file, types = fileTypes.image }) => {
+  let result;
+  if (file.buffer) {
+    result = await fileTypeFromBuffer(file.buffer);
+  } else result = await fileTypeFromFile(file.path);
 
-export const processFile = ({ types = fileTypes.image, storageFile = "general" }) => {
-    return async(req, res, next) => {
-        if (req.file)
-        {
-            req.file = await checkFile({req, types , storageFile})    
-            console.log(req.file);
+  if (!result || !types.includes(result.mime) || file.mimetype != result.mime) {
+    file.path && fs.unlinkSync(file.path);
+    BadRequestError("invalid file typ from processFile");
+  }
+  return file;
+};
+
+export const processFile = ({ types = fileTypes.image }) => {
+  return async (req, res, next) => {
+    try {
+      if (req.file) {
+        req.file = await checkFile({ file: req.file, types });
+      } else if (Array.isArray(req.files) && req.files.length > 0) {
+        let data = [];
+        for (const file of req.files) {
+          data.push(checkFile({ file, types }));
         }
-        else if (Array.isArray(req.files) && req.files.length > 0) {
-            let data = []
-            for (const file of req.files) {
-                data.push(checkFile({req, types, storageFile }));
-            }
-            req.files = Promise.all(data)
+        req.files = await Promise.all(data);
+      } else if (
+        req.files &&
+        typeof req.files === "object" &&
+        !Array.isArray(req.files)
+      ) {
+        for (const key of Object.keys(req.files)) {
+          req.files[key] = await Promise.all(
+            req.files[key].map((file) => checkFile({ file, types })),
+          );
         }
-        next();
+      }
+      next();
+    } catch (err) {
+      next(err);
     }
-}
+  };
+};

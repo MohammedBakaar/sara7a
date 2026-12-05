@@ -25,3 +25,4 @@ export const gmail = {
   email_address: process.env.EMAIL_ADDRESS,
   email_password:process.env.EMAIL_PASSWORD
 };
+export const ORIGINS = process.env.ORIGINS.split(",")

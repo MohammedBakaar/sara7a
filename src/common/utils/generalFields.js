@@ -24,4 +24,16 @@ export default (lang) => ({
   email: z.email(),
   password: z.string().min(5).max(20),
   userId: z.string().length(24),
+  file: z.strictObject({
+    fieldname: z.string(),
+    originalname: z.string(),
+    encoding: z.string(),
+    mimetype: z.string(),
+    size: z.number(),
+    buffer: z.instanceof(Buffer).optional(),
+    path: z.string(),
+    destination: z.string().optional(),
+    filename: z.string().optional(),
+    
+  })
 });

@@ -1,44 +1,65 @@
 import express from "express";
-import { gmail, port } from "./config/config.service.js";
+import { ORIGINS, port } from "./config/config.service.js";
 import { connectDB } from "./database/index.js";
-import { globalErrorHandler } from "./common/index.js";
-import { authController, userController } from "./modules/index.js";
+import { expire, globalErrorHandler, incrBy } from "./common/index.js";
+import {
+  authController,
+  userController,
+  MessageController,
+} from "./modules/index.js";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import axios from "axios";
 
 if (process.env.NODE_ENV == "production") {
   console.log = () => {};
   console.error = () => {};
 }
-// import {
-//   get,
-//   set,
-//   ttl,
-//   expire,
-//   exists,
-//   delByPrefix,
-//   del,
-// } from "./common/index.js";
 
 await connectDB();
 
-// console.log(await set({ key: "name", value: "hamo" , ttl : 1000}));
-// console.log(await set({ key: "name2", value: "hamo" , ttl : 30}));
-// console.log(await set({ key: "name3", value: "hamo" , ttl : 40}));
-// console.log(await set({ key: "name4", value: "hamo" , ttl : 50}));
-// console.log(await set({ key: "info", value: { age: 21, gender: "male" } }));
-// console.log(await get({ key: "info" }));
-// console.log(await exists({ key: "info" }));
-// console.log(await ttl({ key: "name" }));
-// console.log(await ttl({ key: "name2" }));
-// console.log(await ttl({ key: "name3" }));
-// console.log(await ttl({ key: "info" }));
-// console.log(await expire({ key: "info" , ttl : 200 }));
-// console.log(await ttl({ key: "info" }));
-// console.log(await delByPrefix({ prefix: "name*" }));
 
 const app = express();
-
-app.use(cors(), express.json());
+app.use(express.json());
+app.use(helmet())
+// app.use(cors({
+//   origin: function (origin , cb) {
+//     if (!ORIGINS.includes(origin)) { cb(new Error(" Unauthorized by CORS")); }
+//     cb(null,origin)
+//   }
+// }))
+app.use(async(req,res,next)=> {
+  let ip = req.headers["x-forward-for"];
+  console.log(ip);
+  
+  let data = await axios.get(`https://ipapi.co/${ip}/json`)
+  console.log(data);
+  next()
+}) 
+app.use(rateLimit({
+  windowMs: 60 * 1000,
+  limit: 3,
+  legacyHeaders: false,
+  skipSuccessfulRequests:true,
+  keyGenerator: function (req,res) {
+    let ip = req.headers["x-forward-for"]
+    let url = req.url
+    return `${ip}-${url}`
+  },
+  store: {
+    async incr(key , cb) {
+      const count = await incrBy({ key })
+      if (count == 1) {
+        await expire({key , ttl : 60})
+      }
+      cb(null , count)
+    },
+    async decrement(key ) {
+      let count = await incrBy({ key, ttl: -1 })
+    }
+  }
+}))
 app.use((req, res, next) => {
   console.log({
     method: req.method,
@@ -48,6 +69,7 @@ app.use((req, res, next) => {
 });
 app.use("/auth", authController);
 app.use("/user", userController);
+app.use("/message", MessageController);
 
 app.use(globalErrorHandler);
 app.listen(port, () => {

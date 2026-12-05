@@ -6,6 +6,8 @@ export const validation = (schema) => {
       query: req.query,
       headers: req.headers,
       body: req.body,
+      file: req.file,
+      files:req.files
     });
     if (!success) {
       throw error;

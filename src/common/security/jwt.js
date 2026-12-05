@@ -3,7 +3,7 @@ import { JWT } from "../../config/config.service.js";
 import { tokenTypeEnum } from "../enums/tokenType.enum.js";
 import { roleEnum } from "../enums/role.enum.js";
 import { get } from "../service/cache.service.js";
-import { NotFoundException, UnauthorizedException } from "../exceptions/exceptions.js";
+import { BadRequestError, NotFoundException, UnauthorizedException } from "../exceptions/exceptions.js";
 import { userRepo } from "../../database/index.js";
 
 const createToken = ({
@@ -40,8 +40,7 @@ const getRoleSecret = (role) => {
   return secrets;
 };
 export const verifyToken = async ({ token, tokenType }) => {
-  let { aud, sub, jti, iat } = jwt.decode(token);
-
+    let { aud, sub, jti, iat } = jwt.decode(token);
   let isRevoked = await get({ key: `user::${sub}::revoke::${jti}` });
   let user = await userRepo.findById({
     id: sub,

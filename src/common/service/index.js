@@ -1,1 +1,1 @@
-export {get , set , ttl , expire , exists , delByPrefix , del ,keys} from "./cache.service.js"
+export {get , set , ttl , expire , exists , delByPrefix , del ,keys , incrBy} from "./cache.service.js"

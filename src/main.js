@@ -23,12 +23,12 @@ await connectDB();
 const app = express();
 app.use(express.json());
 app.use(helmet())
-// app.use(cors({
-//   origin: function (origin , cb) {
-//     if (!ORIGINS.includes(origin)) { cb(new Error(" Unauthorized by CORS")); }
-//     cb(null,origin)
-//   }
-// }))
+app.use(cors({
+  origin: function (origin , cb) {
+    if (!ORIGINS.includes(origin)) { cb(new Error(" Unauthorized by CORS")); }
+    cb(null,origin)
+  }
+}))
 app.use(async(req,res,next)=> {
   let ip = req.headers["x-forward-for"];
   console.log(ip);
